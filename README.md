@@ -14,11 +14,11 @@
 
 ## 📸 Visual Tour & Interface Gallery
 
-> 💡 *Dica: Clique nas imagens para expandir. Substitua os links abaixo pelos prints reais da sua aplicação antes de fazer o push final.*
+> 💡 *Dica: Clique nas imagens para expandir..*
 
 | **1. Módulo BERT NER & AppSec (Nível 4)** | **2. Monitor de Segurança (CSV Injection / DoS)** |
 | :---: | :---: |
-| ![BERT NER Interface](./docs/screenshots/bert_interface.jpg) | ![AppSec Dashboard](./docs/screenshots/appsec_alerts.jpg) |
+| ![BERT NER Interface](./docs/screenshots/bert_interface.png) | ![AppSec Dashboard](./docs/screenshots/appsec_alerts.jpg) |
 | *Extração bidirecional de entidades clínicas em PDF com persistência em CSV e Agente LangChain.* | *Bloqueio em tempo real de payloads maliciosos (`=HYPERLINK`) via Pydantic.* |
 
 | **3. Módulo Agentic-RAG (Nível 3)** | **4. Pipeline RAG Básico (Nível 1)** |
@@ -118,4 +118,4 @@ streamlit run BERT/app.py
 
 ## 👨‍💻 Autor
 
-Desenvolvido por **Thúlio Bandeira** como um laboratório de inovação em NLP, AppSec e orquestração de IA.
+Desenvolvido por **Thúlio Bandeira** como um laboratório de estudos em NLP, AppSec e orquestração de IA.

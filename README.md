@@ -18,12 +18,12 @@
 
 | **1. Módulo BERT NER & AppSec (Nível 4)** | **2. Monitor de Segurança (CSV Injection / DoS)** |
 | :---: | :---: |
-| ![BERT NER Interface](./docs/screenshots/bert_interface.png) | ![AppSec Dashboard](./docs/screenshots/appsec_alerts.jpg) |
+| ![BERT NER Interface](./docs/screenshots/bert_interface.png) | ![AppSec Dashboard](./docs/screenshots/appsec_alerts.png) |
 | *Extração bidirecional de entidades clínicas em PDF com persistência em CSV e Agente LangChain.* | *Bloqueio em tempo real de payloads maliciosos (`=HYPERLINK`) via Pydantic.* |
 
 | **3. Módulo Agentic-RAG (Nível 3)** | **4. Pipeline RAG Básico (Nível 1)** |
 | :---: | :---: |
-| ![Agentic RAG Flow](./docs/screenshots/agentic_rag.jpg) | ![Basic RAG Chat](./docs/screenshots/basic_rag.jpg) |
+| ![Agentic RAG Flow](./docs/screenshots/agentic_rag.png) | ![Basic RAG Chat](./docs/screenshots/basic_rag.png) |
 | *Agente decidindo autonomamente quando consultar a base FAISS ou executar ferramentas (Tools).* | *Chatbot com injeção de contexto via embeddings para responder sobre PDFs específicos.* |
 
 ---

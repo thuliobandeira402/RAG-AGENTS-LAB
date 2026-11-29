@@ -4,7 +4,7 @@ from langchain_community.document_loaders import PyMuPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
 
 """Esse script é um exemplo de implementação de RAG (Retrieval-Augmented Generation) usando LangChain, FAISS e OpenRouter.
@@ -13,20 +13,18 @@ e permite responder perguntas com base no conteúdo do documento usando um model
 (principalmente na parte do fluxo de responder as questões pq é mais complexo) comentários
 pra explicar melhor o que cada parte do código faz."""
 
-load_dotenv()
-api_key = os.getenv("OPENROUTER_API_KEY")
+base_dir = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(base_dir, "..", ".env"))
+
+api_key = os.getenv("GROQ_API_KEY")
 if not api_key:
-    raise ValueError("OPENROUTER_API_KEY environment variable não encontrada no .env")
+    raise ValueError("GROQ_API_KEY não encontrada no .env")
 
-# Instanciar o LLM
-
-llm = ChatOpenAI(
-    model="openrouter/free",                  # roteia automaticamente para um modelo gratuito, antes tava dando erro 429
+llm = ChatGroq(
+    model="llama-3.3-70b-versatile",
     api_key=api_key,
-    base_url="https://openrouter.ai/api/v1",
     temperature=0,
     max_tokens=2048,
-    max_retries=3,                            # tenta novamente automaticamente se der ERRO 429 
 )
 
 # Embeddings

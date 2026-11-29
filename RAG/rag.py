@@ -25,7 +25,7 @@ llm = ChatOpenAI(
     api_key=api_key,
     base_url="https://openrouter.ai/api/v1",
     temperature=0,
-    max_tokens=512,
+    max_tokens=2048,
     max_retries=3,                            # tenta novamente automaticamente se der ERRO 429 
 )
 
@@ -35,8 +35,11 @@ embeddings = HuggingFaceEmbeddings(
     model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
 )
 
+
 # carregar o PDF
-pdf_path = "musicas.pdf"  
+base_dir = os.path.dirname(os.path.abspath(__file__))
+pdf_path = os.path.join(base_dir, "musicas.pdf")
+
 if not os.path.exists(pdf_path):
     raise FileNotFoundError(f"O arquivo {pdf_path} não foi encontrado.")
 
@@ -44,14 +47,14 @@ loader = PyMuPDFLoader(pdf_path)
 docs = loader.load()
 
 splitter = RecursiveCharacterTextSplitter(
-    chunk_size=500,
-    chunk_overlap=100,
-    separators=["\nFaixa ", "\n\n", "\n", " ", ""] # separadores para dividir o texto em partes menores, priorizando quebras de linha e espaços
+    chunk_size=800,
+    chunk_overlap=200,
+    separators=["\n\n", "\n", ". ", " ", ""] # separadores para dividir o texto em partes menores, priorizando quebras de linha e espaços
     )
 splits = splitter.split_documents(docs)
 
 vectorstore = FAISS.from_documents(splits, embeddings)
-retriver = vectorstore.as_retriever(search_kwargs={"k": 5}) # buscar os 5 documentos mais relevantes para a pergunta
+retriver = vectorstore.as_retriever(search_kwargs={"k": 8}) # buscar os 8 documentos mais relevantes para a pergunta
 
 prompt = ChatPromptTemplate.from_template(
     "Você é um assistente especializado em músicas, significados e temáticas das músicas, sonoridade, etc."
@@ -88,7 +91,7 @@ def answer_question(question: str) -> str:
     return resposta.content if hasattr(resposta, 'content') else str(resposta)  # retornar a resposta gerada  
 
 if __name__ == "__main__":
-    pergunta = "Qual o significado da música 'E85' do Don Toliver?"
+    pergunta = "Qual o significado da música 'creep' do Radiohead?"
     print(answer_question(pergunta))
     
     

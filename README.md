@@ -4,7 +4,8 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Web%20App-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![LangChain](https://img.shields.io/badge/LangChain-Agents-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)](https://langchain.com/)
+[![LangChain](https://img.shields.io/badge/LangChain-RAG%20%26%20Tools-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)](https://www.langchain.com/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-Agent%20Orchestration-FF4B4B?style=for-the-badge)](https://langchain-ai.github.io/langgraph/)
 [![HuggingFace](https://img.shields.io/badge/HuggingFace-BERT%20NER-F9AB00?style=for-the-badge&logo=huggingface&logoColor=black)](https://huggingface.co/)
 [![Pydantic](https://img.shields.io/badge/Pydantic-AppSec-E92063?style=for-the-badge&logo=pydantic&logoColor=white)](https://docs.pydantic.dev/)
 

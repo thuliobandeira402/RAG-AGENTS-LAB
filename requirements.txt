@@ -1,0 +1,32 @@
+# Interface Web
+streamlit>=1.38.0
+
+# Orquestração de Agentes & LLMs (LangChain + LangGraph + Groq/OpenAI)
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-openai>=0.2.0
+langchain-community>=0.3.0
+langchain-text-splitters>=0.3.0
+langgraph>=0.2.0
+
+
+
+# Modelos Locais, Embeddings e NER (BERT)
+transformers>=4.44.0
+torch>=2.3.0
+sentence-transformers>=3.0.0
+
+# Busca Vetorial & Processamento de Documentos (RAG / PDF)
+faiss-cpu>=1.8.0
+pypdf>=4.3.0
+
+
+
+# Validação de Dados (AppSec Guardrails) & Manipulação de Planilhas
+pydantic>=2.8.0
+pandas>=2.2.0
+
+
+
+# Gerenciamento de Variáveis de Ambiente
+python-dotenv>=1.0.1

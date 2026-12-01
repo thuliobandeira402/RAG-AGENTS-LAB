@@ -65,7 +65,10 @@ A construção deste agente autônomo envolveu escolhas arquiteturais focadas em
 * **Limitação Arquitetural (O porquê do Nível 3)**
   * **Decisão:** O agente está restrito a consultar e modificar dados estruturados na planilha `pacientes.csv`.
   * **Limitação:** Ele não tem acesso a protocolos médicos complexos em PDFs (dados não estruturados). Para cruzar o sintoma da planilha com um tratamento num documento externo, é necessária uma arquitetura **Agentic-RAG** (Nível 3), fundindo o FAISS (Nível 1) como uma ferramenta dentro deste Grafo (Nível 2).
-
+* **Persistência Estruturada em CSV Local vs. Banco de Dados**
+  * **Decisão:** Armazenamento dos prontuários em arquivo plano (`pacientes.csv`) via `pandas`.
+  * **Justificativa:** Elimina a necessidade de provisionar um banco relacional no laboratório e permite exibição imediata na interface Streamlit.
+  * **Trade-off:** Não suporta escrita concorrente e expõe a aplicação ao vetor de *CSV / Formula Injection* (`=`, `+`), exigindo a sanitização determinística que foi implementada via Pydantic.
 ---
 
 ## Estrutura do Projeto

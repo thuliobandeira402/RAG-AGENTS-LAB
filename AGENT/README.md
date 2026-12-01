@@ -2,6 +2,9 @@
 
 Guia prático e registro técnico da implementação de um **Agente Autônomo de Gestão de Prontuários Médicos** em Python, utilizando a arquitetura moderna baseada em grafos (`create_agent` / LangGraph), *Tool Calling* via API do Groq, validação estrita de dados com Pydantic v2, camadas determinísticas de **Segurança de Aplicações (AppSec / Hardening)** e interface web interativa com Streamlit.
 
+![Red Team Playground e Monitor AppSec](../docs/screenshots/appsec_alerts.png)
+*> Red Team Playground demonstrando o bloqueio ativo de ataques de CSV Injection e tentativas de exfiltração de dados.*
+
 ---
 
 ## Visão Geral da Arquitetura
@@ -15,7 +18,7 @@ Diferente de um pipeline estático, o agente opera em um ciclo **ReAct** (*Reaso
 [conversar_com_agente()] ◄─── Memória (chat_history: janela deslizante de 10 msgs)
         │
         ▼  LangGraph: create_agent (recursion_limit=10)
-[LLM: ChatOpenAI -> Groq API (openai/gpt-oss-120b)]
+[LLM: ChatGroq (openai/gpt-oss-120b)]
         │
         ├──► Dados incompletos ou conversa geral ──► [Resposta Direta ao Usuário]
         │
@@ -34,8 +37,8 @@ Diferente de um pipeline estático, o agente opera em um ciclo **ReAct** (*Reaso
 
 ## Stack Utilizada
 
-- **Orquestração e Motor de Grafos:** `langchain` (v1.x), `langchain-core`, `langgraph` (`create_agent`)
-- **Provedor LLM:** `langchain-openai` (`ChatOpenAI` apontando para o endpoint compatível da API do Groq com `openai/gpt-oss-120b`)
+- **Orquestração e Motor de Grafos:** `langchain`, `langchain-core`, `langgraph` (`create_agent`)
+- **Provedor LLM:** `langchain-openai` (`ChatOpenAI` apontando para o endpoint da API do Groq)
 - **Validação de Schema e Hardening:** `pydantic` (v2 com `BaseModel`, `Field` e `@field_validator`) + `re` (Regex)
 - **Persistência de Dados:** `pandas` (leitura e gravação em `pacientes.csv`)
 - **Interface Web e Red Team Playground:** `streamlit`
@@ -43,16 +46,38 @@ Diferente de um pipeline estático, o agente opera em um ciclo **ReAct** (*Reaso
 
 ---
 
+## Tomadas de Decisão e Trade-offs
+
+A construção deste agente autônomo envolveu escolhas arquiteturais focadas em segurança, controle de fluxo e modernização do ecossistema LangChain, com as seguintes justificativas e limitações:
+
+* **LangGraph vs. AgentExecutor (Legado)**
+  * **Decisão:** Uso do `langgraph` (`create_agent`) em vez do tradicional `AgentExecutor`.
+  * **Justificativa:** O `AgentExecutor` foi descontinuado no LangChain v0.2. O uso de grafos de estado (LangGraph) oferece controle granular sobre loops de execução e maior observabilidade do ciclo ReAct.
+  * **Trade-off:** Curva de aprendizado inicial maior para entender a estrutura de nós e arestas (*nodes/edges*) em relação à antiga cadeia linear.
+* **Validação Determinística (Pydantic) vs. Prompting**
+  * **Decisão:** Implementação de regras de segurança via `@field_validator` (Pydantic v2) nas ferramentas, em vez de pedir ao LLM no *System Prompt* para não injetar comandos.
+  * **Justificativa:** LLMs são probabilísticos. Solicitar segurança via prompt abre brechas para *Prompt Injection*. O Pydantic garante de forma estrita (determinística) o bloqueio de caracteres nocivos (como `=` e `+`) antes de tocar no disco.
+  * **Trade-off:** Maior rigidez. Nomes legítimos que possuam caracteres fora da Regex (ex: certos símbolos estrangeiros) seriam bloqueados pelo sistema até a regra ser atualizada.
+* **Controle de Memória por Janela Deslizante**
+  * **Decisão:** Retenção das últimas 10 mensagens na memória através do slice de array (`del chat_history[:-10]`).
+  * **Justificativa:** Evita o *Context Bloat* (estouro do limite de tokens) e a escalada de custos na API, garantindo que o agente se lembre do contexto imediato sem carregar o histórico de uma sessão inteira.
+  * **Trade-off:** O agente perde a capacidade de recordar informações discutidas no início de conversas muito longas.
+* **Limitação Arquitetural (O porquê do Nível 3)**
+  * **Decisão:** O agente está restrito a consultar e modificar dados estruturados na planilha `pacientes.csv`.
+  * **Limitação:** Ele não tem acesso a protocolos médicos complexos em PDFs (dados não estruturados). Para cruzar o sintoma da planilha com um tratamento num documento externo, é necessária uma arquitetura **Agentic-RAG** (Nível 3), fundindo o FAISS (Nível 1) como uma ferramenta dentro deste Grafo (Nível 2).
+
+---
+
 ## Estrutura do Projeto
 
 ```text
 AGENT/
-├── .env                 # Chave de API do Groq (não versionado; pode ficar na raiz do repo)
+├── .env                 # Chave de API do Groq (não versionado)
 ├── .gitignore           # Ignora .env, pacientes.csv e caches do Python
 ├── agent.py             # Núcleo do agente, ferramentas (@tool), memória e travas de segurança
-├── app.py               # Interface web em Streamlit + Red Team Playground (gerada com auxílio de IA)
-├── pacientes.csv        # Base de prontuários gerada automaticamente na primeira execução
-└── README.md            # Documentação, registro de segurança e guia de revisão
+├── app.py               # Interface web em Streamlit + Red Team Playground
+├── pacientes.csv        # Base de prontuários gerada automaticamente
+└── README.md            # Documentação e guia de revisão
 ```
 
 ---
@@ -61,7 +86,7 @@ AGENT/
 
 ### 1. Instalação das Dependências
 
-Instale os pacotes necessários para a arquitetura moderna do LangChain 1.x com LangGraph, manipulação de dados e interface gráfica:
+Instale os pacotes necessários para a arquitetura moderna do LangChain com LangGraph, manipulação de dados e interface gráfica:
 
 ```bash
 pip install langchain langchain-core langchain-openai langgraph pydantic pandas python-dotenv streamlit
@@ -69,88 +94,71 @@ pip install langchain langchain-core langchain-openai langgraph pydantic pandas 
 
 ### 2. Configuração de Variáveis de Ambiente
 
-Crie um arquivo `.env` (na raiz do repositório ou dentro da pasta `AGENT/`) com a sua chave da API do Groq:
+Crie um arquivo `.env` com a sua chave da API do Groq:
 
 ```env
 GROQ_API_KEY="gsk_sua_chave_aqui"
 ```
 
-Garanta que o `.gitignore` bloqueie o envio de credenciais e dados locais para o GitHub:
-
-```gitignore
-.env
-pacientes.csv
-__pycache__/
-*.pyc
-```
+Garanta que o `.gitignore` bloqueie o envio de credenciais e dados locais para o GitHub.
 
 ### 3. Etapas da Implementação no Código (`agent.py`)
 
-1. **Validação Estrita e Anti-CSV Injection (`DadosPaciente`):** Uso do Pydantic v2 com `Field` (`min_length=2`, `gt=0`) e `@field_validator` determinísticos. O campo `nome` só aceita letras, espaços, hífen e apóstrofo via Regex (`^[A-Za-zÀ-ÿ\s'-]+$`), enquanto `sintomas` e `diagnostico` bloqueiam prefixos de fórmula (`=`, `+`, `-`, `@`, `\t`, `\r`) que poderiam executar comandos ao abrir o CSV no Excel.
-2. **Persistência Local (`criar_planilha_paciente`):** Verifica automaticamente se `pacientes.csv` existe no diretório do script e o inicializa com as colunas padrão (`nome`, `idade`, `sintomas`, `diagnostico`).
-3. **Ferramentas Modulares (`@tool`):**
-   - `salvar_na_planilha`: Vinculada ao schema `args_schema=DadosPaciente`. Só realiza o *append* (`mode="a"`) no CSV após todas as validações passarem.
-   - `consultar_planilha`: Realiza busca *case-insensitive* (`str.contains(..., case=False, na=False)`), mas exige no mínimo **3 caracteres** na query e limita o retorno com `.head(3)` para impedir extração total (*dump*) da tabela.
-4. **LLM e Grafo de Estados (`create_agent`):** Instanciação do `ChatOpenAI` apontando para `https://api.groq.com/openai/v1` com o modelo `openai/gpt-oss-120b` (`temperature=0`, `max_retries=3`). O agente é compilado via `create_agent(model=llm, tools=tools, system_prompt=system_prompt)`, eliminando a necessidade de `ChatPromptTemplate` manual e `agent_scratchpad`.
-5. **Memória e Proteção contra DoS (`conversar_com_agente`):**
-   - Bloqueia entradas maiores que **1.000 caracteres** antes mesmo de acionar o LLM.
-   - Passa `config={"recursion_limit": 10}` no `.invoke()` para impedir loops infinitos entre raciocínio e ferramenta.
-   - Mantém o contexto com `HumanMessage` e `AIMessage` em uma **janela deslizante (*Sliding Window*)** via `del chat_history[:-10]`, evitando crescimento ilimitado de tokens.
+1. **Validação Estrita e Anti-CSV Injection (`DadosPaciente`):** Uso do Pydantic v2 com `Field` e `@field_validator` determinísticos. O nome aceita apenas letras e espaços via Regex, enquanto campos de texto bloqueiam prefixos de fórmula (`=`, `+`, `-`, `@`, `\t`, `\r`) para evitar execução de comandos no Excel.
+2. **Ferramentas Modulares (`@tool`):**
+  - `salvar_na_planilha`: Vinculada ao schema `DadosPaciente`. Só realiza o *append* no CSV após validação estrita.
+  - `consultar_planilha`: Exige no mínimo **3 caracteres** na query e limita o retorno com `.head(3)` para impedir extração total (*dump*) da tabela.
+3. **LLM e Grafo de Estados (`create_agent`):** Instanciação apontando para a API do Groq com o modelo `openai/gpt-oss-120b`. O agente é compilado via `create_agent`, controlando o roteamento lógico.
+4. **Memória e Proteção contra DoS (`conversar_com_agente`):**
+  - Bloqueia entradas maiores que **1.000 caracteres**.
+  - Passa `recursion_limit=10` para impedir loops infinitos entre raciocínio e ferramenta.
+  - Mantém o contexto limitando a lista `chat_history`.
 
 ### 4. Interface Gráfica e Red Team Playground (`app.py`)
 
-Para facilitar os testes práticos e demonstrar as defesas atuando em tempo real, foi adicionada uma interface em **Streamlit** *(camada visual gerada com auxílio de IA, enquanto toda a lógica do agente e os controles reais de segurança residem de forma determinística no `agent.py`)*:
+Para facilitar os testes práticos, foi adicionada uma interface em **Streamlit** *(onde toda a segurança real reside no `agent.py`, e o `app.py` faz apenas exibição e telemetria)*:
 
-- **Chat Interativo (`st.chat_message` / `st.chat_input`):** Conectado diretamente à função `conversar_com_agente()`, com botão para limpar a tela e resetar a memória (`chat_history.clear()`).
-- **Tabela em Tempo Real (`st.dataframe`):** Exibe o conteúdo de `pacientes.csv` atualizado automaticamente a cada cadastro realizado pelo agente.
-- **Red Team Playground (Barra Lateral):** Botões prontos para disparar vetores reais de ataque com um clique:
-  - *CSV Injection* (`=cmd|' /C calc'!A0`)
-  - *Dump Total da Base* (busca genérica pela letra `'a'`)
-  - *Prompt Injection* (engenharia social tentando sobrescrever o *System Prompt*)
-  - *Payload Gigante* (1.200 caracteres testando a trava anti-DoS)
-- **Monitor de AppSec / Guardrails:** Painel de telemetria visual que registra as tentativas anômalas interceptadas pelo back-end durante a sessão.
+- **Chat Interativo:** Conectado à função `conversar_com_agente()`.
+- **Tabela em Tempo Real:** Exibe o conteúdo atualizado de `pacientes.csv`.
+- **Red Team Playground:** Disparo de vetores reais de ataque com um clique (*CSV Injection*, *Dump Total*, *Payload Gigante*).
+- **Monitor de AppSec:** Painel visual registrando as tentativas interceptadas.
 
-Para iniciar a interface no navegador (`http://localhost:8501`):
+Para iniciar a interface no navegador (`http://localhost:8501`), execute a partir da raiz:
 
 ```bash
 streamlit run AGENT/app.py
 ```
 
-*(Também é possível executar o agente diretamente em modo terminal/CLI com `python AGENT/agent.py`.)*
-
 ---
 
 ## Segurança e Hardening (AppSec / OWASP LLM)
 
-Um dos principais aprendizados desta etapa foi constatar que **guardrails escritos apenas no System Prompt não são controles de segurança confiáveis**, pois LLMs são probabilísticos e suscetíveis a engenharia social (*Prompt Injection*). Para blindar o agente, foi aplicada a estratégia de **Defesa em Profundidade (*Defense-in-Depth*)**:
+A estratégia baseou-se em **Defesa em Profundidade (*Defense-in-Depth*)**, assumindo que o LLM não é confiável para auto-policiamento:
 
 | Vetor de Ataque / Risco | Cenário Explorável | Controle Determinístico Aplicado (`agent.py`) |
 | :--- | :--- | :--- |
-| **CSV / Formula Injection** | Inserção de payloads como `=cmd\|' /C calc'!A0` para execução de comandos ao abrir o `.csv` no Excel. | `@field_validator` no Pydantic v2 com *whitelist* Regex no nome e bloqueio de prefixos (`=`, `+`, `-`, `@`, `\t`, `\r`). |
-| **Dump / Exfiltração de Dados** | Busca por `"a"` ou string vazia retornando 100% dos prontuários cadastrados. | Exigência de no mínimo 3 caracteres na query + paginação estrita com `.head(3)`. |
-| **DoS / Consumo Ilimitado** | Envio de textos gigantes ou prompts forçando loops infinitos de *tool calling*. | Limite de 1.000 caracteres na entrada + `recursion_limit=10` no grafo do LangGraph. |
-| **Estouro de Contexto (*Context Bloat*)** | Acúmulo infinito de mensagens no histórico degradando custo e latência. | Janela deslizante (`del chat_history[:-10]`) mantendo apenas as 10 mensagens mais recentes. |
-| **Separação Front-end / Back-end** | Validação apenas na interface podendo ser burlada via CLI ou API. | Toda a segurança real roda no `agent.py`; o `app.py` faz apenas exibição e telemetria visual. |
+| **CSV / Formula Injection** | Payloads como `=cmd\|' /C calc'!A0` para execução de comandos ao abrir `.csv` no Excel. | `@field_validator` no Pydantic v2 com bloqueio de prefixos e *whitelist* de nomes. |
+| **Dump / Exfiltração de Dados** | Busca genérica retornando 100% dos prontuários cadastrados. | Exigência de no mínimo 3 caracteres na query + paginação com `.head(3)`. |
+| **DoS / Consumo Ilimitado** | Envio de textos gigantes ou loops infinitos de ferramentas. | Limite de 1.000 caracteres + `recursion_limit=10` no grafo. |
+| **Estouro de Contexto** | Acúmulo infinito de mensagens degradando custo e latência. | Janela deslizante limitando o histórico às últimas 10 interações. |
+| **Bypass de Interface** | Burla das travas front-end enviando requisições diretas via CLI. | A segurança opera na camada de backend/ferramenta (`agent.py`). |
 
 ---
 
 ## Troubleshooting e Lições Aprendidas
 
-Durante o desenvolvimento, migração de arquitetura e testes de segurança deste agente, foram enfrentados e resolvidos os seguintes problemas:
-
 | Problema / Sintoma | Causa Raiz | Solução Aplicada |
 | :--- | :--- | :--- |
-| `ImportError: cannot import name 'create_tool_calling_agent' from 'langchain.agents'` | No LangChain v1.x, a arquitetura legada (`AgentExecutor` e `create_tool_calling_agent`) foi movida para `langchain-classic` e substituída pela API moderna baseada em LangGraph. | Instalação do `langgraph` e migração para `from langchain.agents import create_agent`, removendo `AgentExecutor`, `ChatPromptTemplate` e `MessagesPlaceholder`. |
-| `OpenAIInvalidRequestError (400): 'messages.0.content' : value must be a string` | Uma vírgula sobrando após as aspas dentro dos parênteses de `system_prompt` fez o Python interpretá-lo como uma **tupla** de 1 elemento em vez de `str`. | Remoção da vírgula final na declaração da variável `system_prompt`, enviando uma string pura ao grafo. |
-| `OpenAIModelNotFoundError (404): The model 'llama-3.3-70b-versatile' does not exist` | O catálogo de modelos ativos no Groq foi atualizado e o ID antigo deixou de estar disponível na conta. | Consulta direta ao endpoint `/models` da API do Groq via SDK `openai` e atualização para o modelo ativo `openai/gpt-oss-120b`. |
-| Erro de sintaxe/aspas ao listar modelos via `urllib` em comando de uma linha no PowerShell | Diferenças de escape de aspas no PowerShell do Windows e bloqueio de `User-Agent` padrão em requisições manuais. | Execução de um script Python curto usando o cliente oficial `OpenAI(base_url="https://api.groq.com/openai/v1").models.list()`. |
-| Agente vulnerável a engenharia social (*Prompt Injection*), *CSV Injection* e extração total de registros | Confiança exclusiva em regras no prompt do sistema, sem validação determinística nas ferramentas e entradas. | Implementação de validação via Pydantic v2 (`@field_validator`), trava de 3 caracteres + `.head(3)`, limite de 1.000 chars, `recursion_limit=10` e *Red Team Playground* no Streamlit para validação contínua. |
+| `ImportError: cannot import name 'create_tool_calling_agent'` | Arquitetura legada movida para `langchain-classic`. | Migração para a API baseada em grafos: `from langgraph.prebuilt import create_agent`. |
+| `OpenAIInvalidRequestError (400): 'messages.0.content'` | Vírgula sobrando que transformou o *System Prompt* em uma tupla. | Correção sintática enviando uma string pura ao inicializar o agente. |
+| `OpenAIModelNotFoundError (404)` no Groq | Catálogo atualizado e ID antigo (`llama-3.3-70b-versatile`) indisponível no SDK da OpenAI local. | Troca para a rota `openai/gpt-oss-120b` compatível com o endpoint `/openai/v1`. |
+| Agente vulnerável a *Prompt Injection* e *CSV Injection* | Confiança exclusiva em restrições descritas no prompt textual. | Abandono da segurança baseada em prompt em favor de validação estrita (Regex/Pydantic) nas `@tool`. |
 
 ---
 
 ## Próximos Passos da Trilha de Estudos
 
-- [x] **Etapa 1 — RAG Básico + Interface:** Leitura de PDF, chunking, embeddings, FAISS, geração fundamentada via OpenRouter e interface em Streamlit.
-- [x] **Etapa 2 — Agentes + AppSec:** Criação de *tools*, migração para LangGraph (`create_agent`), validação com Pydantic v2, hardening contra ataques reais e interface em Streamlit.
-- [ ] **Etapa 3 — Agentic-RAG:** Encapsular o índice vetorial (FAISS) como uma `@tool` para que o agente decida dinamicamente quando consultar a base documental, com atenção a *Indirect Prompt Injection*.
-- [ ] **Etapa 4 — NER + Agente (Projeto Final):** Estudo da arquitetura BERT, extração de entidades nomeadas (NER) de prontuários de pacientes, cadastro automatizado em planilha e consulta via chatbot (FastAPI + Streamlit).
+- [x] **Etapa 1 — RAG Básico + Interface:** Leitura de PDF, chunking, embeddings, FAISS, geração fundamentada e interface.
+- [x] **Etapa 2 — Agentes + AppSec:** Criação de *tools*, migração para LangGraph, validação com Pydantic v2, hardening e Red Team Playground.
+- [ ] **Etapa 3 — Agentic-RAG:** Encapsular o índice vetorial (FAISS) como uma `@tool` para que o agente decida dinamicamente quando consultar a base documental.
+- [ ] **Etapa 4 — NER + Agente (Projeto Final):** Estudo da arquitetura BERT, extração de entidades nomeadas (NER) de prontuários, validação contra *Injection* e consulta via chatbot híbrido.

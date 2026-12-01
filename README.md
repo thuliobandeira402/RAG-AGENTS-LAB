@@ -53,6 +53,22 @@ O Módulo `BERT/` implementa guardrails rígidos de segurança na camada de apli
 
 ---
 
+## 🧠 Lições de Engenharia e Avaliação Contínua
+
+A construção deste laboratório exigiu o entendimento prático da arquitetura de IA em produção, englobando modelagem, segurança e avaliação de ponta a ponta:
+
+1. **Defense-in-Depth (AppSec para LLMs):** 
+   - LLMs são probabilísticos, o que inviabiliza que segurança dependa exclusivamente de *System Prompts* (vulneráveis a *Prompt Injection*). A solução adotada foi proteger o agente de forma determinística utilizando *whitelists* (Regex), encapsulamento XML, bloqueio de *Magic Bytes* no upload e esquemas rígidos do **Pydantic** antes da escrita no banco.
+2. **Trade-offs de Arquitetura (BERT vs LLM):**
+   - Utilizar um LLM de 70B ou 120B parâmetros apenas para extrair "Nome" e "Sintomas" de um prontuário é custoso, lento e propenso a alucinação.
+   - **Solução:** Delegar a extração determinística para um modelo de *Token Classification* local (**BERT NER** de 512 tokens), deixando o LLM responsável unicamente pelo roteamento (*Agentic RAG*) e conversação.
+3. **Avaliação da Tríade do RAG (RAGAS):**
+   - Métricas clássicas de similaridade de texto (como BLEU ou F1 Score) falham em RAG. 
+   - O projeto foi idealizado para ser avaliado com base em métricas avançadas: **Faithfulness** (o modelo gerou apenas o que estava no contexto?), **Answer Relevance** (a resposta foi útil ao usuário?) e **Context Precision/Recall** (o FAISS recuperou chunks relevantes sem ruído?).
+   - A avaliação moderna requer *LLM-as-a-Judge* e comparações em pares (*Pairwise Comparison* com *Chain-of-Thought*) contra *Evaluation Datasets* contendo exemplos adversariais.
+
+---
+
 ## 🏗️ System Architecture
 
 ```text

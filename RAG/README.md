@@ -71,7 +71,9 @@ A construção deste pipeline envolveu escolhas arquiteturais focadas em eficiê
 * **Limitação Arquitetural (O porquê do Nível 2 e 3)**
   * **Decisão:** Manter este módulo focado estritamente na extração e resposta baseada em texto.
   * **Limitação:** O sistema é 100% **passivo**. Ele lê e sintetiza, mas é estruturalmente incapaz de consultar sistemas estruturados (como tabelas CSV), executar lógicas em múltiplos saltos (*multi-hop*) ou tomar decisões autônomas, servindo como justificativa direta para a evolução arquitetural rumo ao **Agentic-RAG**.
-
+* **Confiança Cega no Loader de PDF (Vulnerabilidade de Borda)**
+  * **Decisão:** Uso direto do `PyMuPDFLoader` para ingerir o documento.
+  * **Limitação:** O sistema não valida os *Magic Bytes* do arquivo anexado, assumindo que qualquer arquivo com extensão `.pdf` é seguro. Isso abre brecha para ataques de *File Upload* (arquivos maliciosos renomeados), justificando a implementação de validação binária de borda no Nível 4.
 ---
 
 ## Estrutura do Projeto

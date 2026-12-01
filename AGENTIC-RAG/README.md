@@ -63,7 +63,10 @@ A fusão de Agentes com RAG gerou novos desafios de segurança e roteamento, mot
 * **Sanitização de Contexto (Anti-Indirect Prompt Injection)**
   * **Decisão:** Escanear os *chunks* devolvidos pelo FAISS com Regex e encapsulá-los em tags XML antes de enviar ao LLM.
   * **Justificativa:** PDFs podem conter payloads maliciosos escondidos. As tags XML isolam os dados externos das instruções do sistema.
-
+* **Persistência em CSV Local vs. Banco de Dados Relacional**
+  * **Decisão:** Armazenamento dos prontuários em arquivo plano (`pacientes.csv`) manipulado via `pandas`.
+  * **Justificativa:** Elimina a necessidade de provisionar e manter um banco de dados externo (como PostgreSQL ou SQLite) no ambiente de laboratório, permitindo visualização instantânea dos registros na interface Streamlit.
+  * **Trade-off:** Não suporta escrita concorrente (múltiplas requisições simultâneas podem corromper o arquivo) e expõe a aplicação ao vetor de *CSV / Formula Injection* (`=`, `+`, `-`, `@`), exigindo sanitização determinística via Pydantic antes de gravar em disco.
 ---
 
 ## Estrutura do Projeto

@@ -67,6 +67,10 @@ A fusão de Agentes com RAG gerou novos desafios de segurança e roteamento, mot
   * **Decisão:** Armazenamento dos prontuários em arquivo plano (`pacientes.csv`) manipulado via `pandas`.
   * **Justificativa:** Elimina a necessidade de provisionar e manter um banco de dados externo (como PostgreSQL ou SQLite) no ambiente de laboratório, permitindo visualização instantânea dos registros na interface Streamlit.
   * **Trade-off:** Não suporta escrita concorrente (múltiplas requisições simultâneas podem corromper o arquivo) e expõe a aplicação ao vetor de *CSV / Formula Injection* (`=`, `+`, `-`, `@`), exigindo sanitização determinística via Pydantic antes de gravar em disco.
+  * **Persistência em Disco do Índice Vetorial (`faiss_index`)**
+  * **Decisão:** Salvar o índice FAISS localmente em disco (`faiss_index/`) na primeira execução e carregá-lo diretamente nas execuções seguintes, em vez de recriá-lo em memória a cada inicialização (como no Nível 1).
+  * **Justificativa:** Ganho direto de performance e tempo de inicialização, evitando reler o PDF (`regras_planilha_paciente.pdf`) e recalcular os embeddings locais toda vez que o sistema é iniciado.
+  * **Trade-off:** Como o FAISS utiliza serialização via `pickle` (`index.pkl`) e exige `allow_dangerous_deserialization=True`, persistir o arquivo em disco abre vetor para adulteração e execução remota de código (RCE). Isso exigiu implementar verificação de integridade via assinatura criptográfica (`index.pkl.sha256`) antes do carregamento.
 ---
 
 ## Estrutura do Projeto

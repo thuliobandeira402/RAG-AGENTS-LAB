@@ -2,7 +2,7 @@
 
 Guia prático e registro técnico da implementação de um pipeline de **RAG (*Retrieval-Augmented Generation*)** em Python, utilizando leitura de documentos PDF, quebra semântica em trechos (*chunking*), embeddings multilíngues locais, busca vetorial com **FAISS**, geração de respostas fundamentadas via **Groq** e interface web interativa com **Streamlit**.
 
-![Interface RAG Básico](../docs/screenshots/basic_rag.jpg)
+![Interface RAG Básico](../docs/screenshots/basic_rag.png)
 *> Chatbot com injeção de contexto via embeddings para responder sobre PDFs específicos.*
 
 ---

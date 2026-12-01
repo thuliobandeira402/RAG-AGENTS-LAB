@@ -74,7 +74,10 @@ O Nível 4 exigiu decisões arquiteturais para equilibrar a previsibilidade de m
 * **Recuperação de Erros de Schema Pydantic**
   * **Decisão:** Permitir que o `ValidationError` gerado por prontuários incompletos suba até o agente.
   * **Justificativa:** Se a extração via BERT não encontrar a idade do paciente no PDF, o Pydantic bloqueia o cadastro. O LLM, recebendo o erro, pede *apenas* a informação faltante ao usuário de forma interativa, garantindo integridade de dados.
-
+* **Persistência em CSV Local vs. Banco de Dados Relacional**
+  * **Decisão:** Armazenamento dos prontuários em arquivo plano (`pacientes.csv`) manipulado via `pandas`.
+  * **Justificativa:** Elimina a necessidade de provisionar e manter um banco de dados externo (como PostgreSQL ou SQLite) no ambiente de laboratório, permitindo visualização instantânea dos registros na interface Streamlit.
+  * **Trade-off:** Não suporta escrita concorrente (múltiplas requisições simultâneas podem corromper o arquivo) e expõe a aplicação ao vetor de *CSV / Formula Injection* (`=`, `+`, `-`, `@`), exigindo sanitização determinística via Pydantic antes de gravar em disco.
 ---
 
 ## Estrutura do Projeto

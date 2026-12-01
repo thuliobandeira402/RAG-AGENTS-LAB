@@ -1,6 +1,9 @@
-# Implementação de RAG (Retrieval-Augmented Generation) com LangChain, FAISS, OpenRouter e Streamlit
+# Implementação de RAG (Retrieval-Augmented Generation) com LangChain, FAISS, Groq e Streamlit
 
-Guia prático e registro técnico da implementação de um pipeline de **RAG (*Retrieval-Augmented Generation*)** em Python, utilizando leitura de documentos PDF, quebra semântica em trechos (*chunking*), embeddings multilíngues locais, busca vetorial com **FAISS**, geração de respostas fundamentadas via **OpenRouter** e interface web interativa com **Streamlit**.
+Guia prático e registro técnico da implementação de um pipeline de **RAG (*Retrieval-Augmented Generation*)** em Python, utilizando leitura de documentos PDF, quebra semântica em trechos (*chunking*), embeddings multilíngues locais, busca vetorial com **FAISS**, geração de respostas fundamentadas via **Groq** e interface web interativa com **Streamlit**.
+
+![Interface RAG Básico](./docs/screenshots/basic_rag.jpg)
+*> Chatbot com injeção de contexto via embeddings para responder sobre PDFs específicos.*
 
 ---
 
@@ -26,7 +29,7 @@ O pipeline segue o fluxo clássico de RAG dividido em duas fases principais: **I
         ▼  Retriever (top k=5)
 [Contexto Recuperado] + [Prompt Template]
         │
-        ▼  ChatOpenAI (OpenRouter API)
+        ▼  ChatGroq (Llama-3.3-70b-versatile)
 [Resposta Fundamentada exibida no Streamlit]
 ```
 
@@ -34,14 +37,40 @@ O pipeline segue o fluxo clássico de RAG dividido em duas fases principais: **I
 
 ## Stack Utilizada
 
-* **Orquestração:** `langchain`, `langchain-core`, `langchain-community`
-* **Leitura de PDF:** `pymupdf` (`PyMuPDFLoader`)
-* **Divisão de Texto (*Chunking*):** `langchain-text-splitters` (`RecursiveCharacterTextSplitter`)
-* **Embeddings Locais:** `langchain-huggingface` + `sentence-transformers` (`paraphrase-multilingual-MiniLM-L12-v2`)
-* **Banco Vetorial:** `faiss-cpu` (`FAISS`)
-* **Provedor LLM:** `langchain-openai` (`ChatOpenAI` apontando para o endpoint do OpenRouter)
-* **Interface Web:** `streamlit`
-* **Gerenciamento de Segredos:** `python-dotenv`
+- **Orquestração:** `langchain`, `langchain-core`, `langchain-community`
+- **Leitura de PDF:** `pymupdf` (`PyMuPDFLoader`)
+- **Divisão de Texto (*Chunking*):** `langchain-text-splitters` (`RecursiveCharacterTextSplitter`)
+- **Embeddings Locais:** `langchain-huggingface` + `sentence-transformers` (`paraphrase-multilingual-MiniLM-L12-v2`)
+- **Banco Vetorial:** `faiss-cpu` (`FAISS`)
+- **Provedor LLM:** `langchain-groq` (`ChatGroq`)
+- **Interface Web:** `streamlit`
+- **Gerenciamento de Segredos:** `python-dotenv`
+
+---
+
+## Tomadas de Decisão e Trade-offs
+
+A construção deste pipeline envolveu escolhas arquiteturais focadas em eficiência, custo e adequação ao idioma, com as seguintes justificativas e limitações mapeadas ao longo do desenvolvimento:
+
+* **Estratégia de Embeddings Locais (Multilíngue)**
+  * **Decisão:** Substituição de embeddings em inglês (`all-MiniLM-L6-v2`) ou APIs pagas pelo modelo local `paraphrase-multilingual-MiniLM-L12-v2`.
+  * **Justificativa:** Modelos monolíngues falhavam na recuperação ao dar peso a palavras estruturais em português em vez das entidades corretas.
+  * **Trade-off:** O processamento local poupa custos de API e garante latência zero na rede, mas consome recursos (CPU/RAM) da máquina que hospeda a aplicação.
+* **Motor Vetorial em Memória (FAISS)**
+  * **Decisão:** Utilização do FAISS para indexação e busca de similaridade local.
+  * **Justificativa:** Ideal para prototipagem rápida e bases documentais menores (como o Dossiê Musical em PDF), evitando a complexidade de configurar bancos de dados vetoriais externos (como Pinecone ou Weaviate).
+  * **Trade-off:** Como o índice vive na memória RAM, a base vetorial é volátil e precisa ser recriada a cada execução. Não escalável para produção de larga escala sem implementar persistência em disco.
+* **Granularidade do *Chunking***
+  * **Decisão:** Redução do `chunk_size` de 1000 para 500, com `overlap=100`, utilizando separadores semânticos customizados (`["\nFaixa ", "\n\n", "\n", " ", ""]`).
+  * **Justificativa:** Chunks muito grandes agrupavam múltiplas músicas diferentes no mesmo vetor, diluindo a semântica e confundindo o LLM. A redução forçou blocos específicos por música.
+  * **Trade-off:** Exige um aumento no parâmetro `k` (para 5 ou 8) no *retriever* para garantir que contextos divididos não sejam perdidos na geração da resposta.
+* **Agilidade de Provedor LLM (OpenRouter ➔ Groq)**
+  * **Decisão:** Migração do `ChatOpenAI` (OpenRouter) para o `ChatGroq` (`llama-3.3-70b-versatile`) quando a chave anterior expirou gerando erro 401.
+  * **Justificativa:** A abstração do LangChain permitiu trocar o provedor e o modelo alterando apenas duas linhas de código e uma variável de ambiente, garantindo resiliência e inferência em tempo real.
+  * **Trade-off:** Embora o Groq ofereça velocidade de inferência (tokens por segundo) ultrarrápida, tiers gratuitos possuem limites estritos de requisições por minuto.
+* **Limitação Arquitetural (O porquê do Nível 2 e 3)**
+  * **Decisão:** Manter este módulo focado estritamente na extração e resposta baseada em texto.
+  * **Limitação:** O sistema é 100% **passivo**. Ele lê e sintetiza, mas é estruturalmente incapaz de consultar sistemas estruturados (como tabelas CSV), executar lógicas em múltiplos saltos (*multi-hop*) ou tomar decisões autônomas, servindo como justificativa direta para a evolução arquitetural rumo ao **Agentic-RAG**.
 
 ---
 
@@ -49,7 +78,7 @@ O pipeline segue o fluxo clássico de RAG dividido em duas fases principais: **I
 
 ```text
 RAG/
-├── .env                 # Chave de API do OpenRouter (não versionado)
+├── .env                 # Chave de API do Groq (não versionado)
 ├── .gitignore           # Ignora .env e caches do Python
 ├── musicas.pdf          # Base de conhecimento em PDF (Dossiê Musical)
 ├── rag.py               # Script principal do pipeline de RAG (backend/motor)
@@ -66,15 +95,15 @@ RAG/
 Devido à modularização das versões recentes do LangChain, os pacotes de comunidade, splitters, provedores e a interface devem ser instalados separadamente:
 
 ```powershell
-pip install langchain langchain-core langchain-community langchain-text-splitters langchain-huggingface langchain-openai sentence-transformers faiss-cpu pymupdf python-dotenv streamlit
+pip install langchain langchain-core langchain-community langchain-text-splitters langchain-huggingface langchain-groq sentence-transformers faiss-cpu pymupdf python-dotenv streamlit
 ```
 
 ### 2. Configuração de Variáveis de Ambiente
 
-Crie um arquivo `.env` na raiz do projeto com a sua chave do OpenRouter:
+Crie um arquivo `.env` na raiz do projeto com a sua chave do Groq:
 
 ```env
-OPENROUTER_API_KEY="sk-or-v1-sua_chave_aqui"
+GROQ_API_KEY="gsk_sua_chave_aqui"
 ```
 
 Adicione um `.gitignore` para evitar o envio da chave para o GitHub:
@@ -87,30 +116,25 @@ __pycache__/
 
 ### 3. Etapas do Pipeline no Código (`rag.py`)
 
-1. **Carregamento do PDF (`Load`):**
-   O `PyMuPDFLoader` extrai o texto selecionável de cada página do arquivo `musicas.pdf`.
-2. **Quebra em Trechos (`Chunking`):**
-   O `RecursiveCharacterTextSplitter` divide o documento usando separadores alinhados à estrutura do texto (`["\nFaixa ", "\n\n", "\n", " ", ""]`), com `chunk_size=500` e `chunk_overlap=100`, evitando misturar blocos distintos no mesmo vetor.
-3. **Vetorização (`Embeddings`):**
-   O modelo `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` roda localmente para converter os trechos e as perguntas do usuário em vetores densos com suporte semântico ao português.
-4. **Indexação e Busca (`Vector Store` & `Retriever`):**
-   O `FAISS.from_documents()` indexa os vetores em memória e cria um *retriever* configurado com `k=5` para retornar os 5 trechos mais próximos da pergunta.
-5. **Prompt e Geração (`Augmentation` & `Generation`):**
-   O `ChatPromptTemplate` injeta os trechos recuperados no contexto e instrui o modelo a responder exclusivamente com base no documento (evitando alucinações). A chamada ao LLM é feita via `ChatOpenAI` conectado ao OpenRouter (`base_url="https://openrouter.ai/api/v1"`).
+1. **Carregamento do PDF (`Load`):** O `PyMuPDFLoader` extrai o texto selecionável de cada página do arquivo `musicas.pdf`.
+2. **Quebra em Trechos (`Chunking`):** O `RecursiveCharacterTextSplitter` divide o documento usando separadores alinhados à estrutura do texto (`["\nFaixa ", "\n\n", "\n", " ", ""]`), com `chunk_size=500` e `chunk_overlap=100`, evitando misturar blocos distintos no mesmo vetor.
+3. **Vetorização (`Embeddings`):** O modelo `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` roda localmente para converter os trechos e as perguntas do usuário em vetores densos com suporte semântico ao português.
+4. **Indexação e Busca (`Vector Store` & `Retriever`):** O `FAISS.from_documents()` indexa os vetores em memória e cria um *retriever* configurado com `k=5` para retornar os 5 trechos mais próximos da pergunta.
+5. **Prompt e Geração (`Augmentation` & `Generation`):** O `ChatPromptTemplate` injeta os trechos recuperados no contexto e instrui o modelo a responder exclusivamente com base no documento (evitando alucinações). A chamada ao LLM é feita via `ChatGroq`.
 
 ### 4. Interface Gráfica com Streamlit (`app.py`)
 
 Para evitar poluição visual no terminal com os logs de `DEBUG` dos *chunks* recuperados, foi construída uma interface web limpa no arquivo `app.py` que importa a função `answer_question` do `rag.py`:
 
-* Recebe a pergunta do usuário em um campo de texto (`st.text_input`).
-* Valida entradas vazias (`st.warning`).
-* Exibe um indicador de carregamento (`st.spinner`) enquanto o FAISS recupera os trechos e o LLM gera a resposta.
-* Apresenta a resposta formatada na tela (`st.success`), mantendo os logs técnicos de `DEBUG` restritos ao terminal do VS Code.
+- Recebe a pergunta do usuário em um campo de texto (`st.text_input`).
+- Valida entradas vazias (`st.warning`).
+- Exibe um indicador de carregamento (`st.spinner`) enquanto o FAISS recupera os trechos e o LLM gera a resposta.
+- Apresenta a resposta formatada na tela (`st.success`), mantendo os logs técnicos de `DEBUG` restritos ao terminal do VS Code.
 
-Para iniciar a aplicação no navegador (`http://localhost:8501`), execute:
+Para iniciar a aplicação no navegador (`http://localhost:8501`), execute a partir do diretório raiz:
 
 ```powershell
-streamlit run app.py
+streamlit run RAG/app.py
 ```
 
 ---
@@ -121,18 +145,18 @@ Durante o desenvolvimento e os testes deste pipeline, foram identificados e reso
 
 | Problema / Sintoma | Causa Raiz | Solução Aplicada |
 | :--- | :--- | :--- |
-| `ModuleNotFoundError` / imports sublinhados em `langchain_community`, `langchain_text_splitters` e `langchain.prompts` | Separação de pacotes no ecossistema LangChain atual e mudança do `ChatPromptTemplate` para `langchain_core`. | Instalação individual dos pacotes parceiros e atualização do import para `from langchain_core.prompts import ChatPromptTemplate`. |
+| `ModuleNotFoundError` / imports sublinhados em pacotes LangChain | Separação de pacotes no ecossistema LangChain atual e mudança do `ChatPromptTemplate` para `langchain_core`. | Instalação individual dos pacotes parceiros e atualização do import para `from langchain_core.prompts import ChatPromptTemplate`. |
 | `ImportError: pymupdf package not found` | O `PyMuPDFLoader` depende da biblioteca `pymupdf` instalada à parte. | Instalação via `pip install pymupdf`. |
-| `AttributeError: 'VectorStoreRetriever' object has no attribute 'get_relevant_documents'` (e erro ao chamar `llm(mensagens)`) | Métodos legados removidos em favor da interface padrão `Runnable` (LCEL). | Substituição por `retriever.invoke(question)` e `llm.invoke(mensagens)`. |
-| `OpenAIModelNotFoundError (404)` ou `OpenAIRateLimitError (429)` no OpenRouter | Modelos gratuitos específicos podem ser descontinuados ou sofrer fila/limite de requisições no provedor upstream. | Uso do roteador dinâmico `model="openrouter/free"` com `max_retries=3` no `ChatOpenAI`. |
-| Pipeline roda sem erros, mas o LLM diz não encontrar uma informação que está no PDF | **1.** Embedding monolíngue em inglês (`all-MiniLM-L6-v2`) dava mais peso a palavras estruturais em PT-BR do que às entidades.<br>**2.** `chunk_size=1000` agrupava múltiplos registros no mesmo vetor, diluindo a semântica. | **1.** Troca para `paraphrase-multilingual-MiniLM-L12-v2`.<br>**2.** Redução para `chunk_size=500` com separador customizado (`"\nFaixa "`) e aumento do retriever para `k=5`. |
-| `DEBUG: Resposta gerada:` vindo em branco ou logs poluindo a leitura no terminal | **1.** Modelos de raciocínio (*reasoning*) sorteados pelo `openrouter/free` consumiam todos os `max_tokens=512` pensando internamente.<br>**2.** Mistura de logs de `DEBUG` dos *chunks* com a resposta final no console. | **1.** Aumento de `max_tokens=1024` no `ChatOpenAI`.<br>**2.** Criação da interface em **Streamlit (`app.py`)** para separar a visualização do usuário dos logs de depuração no terminal. |
+| `AttributeError: 'VectorStoreRetriever' object has no attribute 'get_relevant_documents'` | Métodos legados removidos em favor da interface padrão `Runnable` (LCEL). | Substituição por `retriever.invoke(question)` e `llm.invoke(mensagens)`. |
+| Pipeline rodando, mas LLM não encontrava a resposta no PDF | **1.** Embedding em inglês dava peso errado ao PT-BR.<br>**2.** `chunk_size=1000` agrupava dados demais no mesmo vetor. | **1.** Troca para `paraphrase-multilingual-MiniLM-L12-v2`.<br>**2.** Redução para `chunk_size=500` com `k=5` e separador customizado. |
+| `Error code: 401 - API key expired` no terminal ao realizar a consulta | A chave configurada para o OpenRouter no `.env` foi revogada ou expirou. | Adaptação do `rag.py` para instanciar o `ChatGroq` em vez do `ChatOpenAI`, utilizando a `GROQ_API_KEY` funcional. |
+| `FileNotFoundError: O arquivo musicas.pdf não foi encontrado.` | Execução do Streamlit na raiz (`RAG-AGENTS-LAB`) enquanto o caminho do PDF no script usava string relativa simples (`"musicas.pdf"`). | Uso do `os.path.dirname(__file__)` no `rag.py` para resolver caminhos absolutos baseados no local do script. |
 
 ---
 
 ## Próximos Passos da Trilha de Estudos
 
-* [x] **Etapa 1 — RAG Básico + Interface:** Leitura de PDF, chunking, embeddings, FAISS, geração fundamentada via OpenRouter e interface em Streamlit.
-* [ ] **Etapa 2 — Agentes:** Criação de *tools* e uso de agentes com LangChain e Pydantic.
-* [ ] **Etapa 3 — Agentic-RAG:** Agente capaz de decidir quando consultar a base vetorial, reformular buscas ou acionar ferramentas externas.
-* [ ] **Etapa 4 — NER + Agente (Projeto Final):** Estudo da arquitetura BERT, extração de entidades nomeadas (NER) de prontuários de pacientes, cadastro automatizado em planilha e consulta via chatbot (FastAPI + Streamlit).
+- [x] **Etapa 1 — RAG Básico + Interface:** Leitura de PDF, chunking, embeddings, FAISS, geração fundamentada via Groq e interface em Streamlit.
+- [ ] **Etapa 2 — Agentes:** Criação de *tools* e uso de agentes com LangChain e Pydantic.
+- [ ] **Etapa 3 — Agentic-RAG:** Agente orquestrado via LangGraph capaz de decidir quando consultar a base vetorial, reformular buscas ou acionar ferramentas externas.
+- [ ] **Etapa 4 — NER + Agente (Projeto Final):** Estudo da arquitetura BERT, extração de entidades nomeadas (NER) de prontuários, validação contra *Injection* e consulta via chatbot híbrido.

@@ -2,7 +2,7 @@
 
 Este documento registra os resultados da avaliação automatizada do pipeline **Agentic-RAG** (`AGENTIC-RAG/`) utilizando o framework **RAGAS** (*Retrieval-Augmented Generation Assessment*) sob o paradigma **LLM-as-a-Judge**, além de evidenciar a resiliência da arquitetura contra ataques de *Indirect Prompt Injection* em tempo de execução.
 
-![Avaliação RAGAS — Agentic RAG](./docs/screenshots/ragas_evaluation.png)
+![Avaliação RAGAS — Agentic RAG](../docs/screenshots/ragas_evaluation.png)
 *> Resultados da Tríade do RAG gerados automaticamente via `AGENTIC-RAG/avaliar_ragas.py`.*
 
 ---
